@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一人回しツール｜ポケカの教室</title>
+<style>
+:root{--navy:#172d4d;--red:#d94b4b;--bg:#f4f6f9;--line:#dbe2ea;--muted:#5b6b7f}
+*{box-sizing:border-box}
+button,.tile,.slot,.btn{touch-action:manipulation}
+.tile:focus-visible,.btn:focus-visible,.slot:focus-visible{outline:2px solid #4a7bd0;outline-offset:2px}
+body{margin:0;background:var(--bg);color:var(--navy);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif;line-height:1.6}
+header{background:var(--navy);color:#fff;padding:18px 0}
+.wrap{max-width:980px;margin:0 auto;padding:0 12px}
+header .sub{font-size:12px;opacity:.8;margin:0}
+header h1{font-size:22px;margin:2px 0 4px}
+header .desc{margin:0;font-size:13px;opacity:.9}
+main{max-width:980px;margin:0 auto;padding:12px}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.panel h2{font-size:15px;margin:0 0 10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+input[type=text]{flex:1 1 220px;min-height:40px;border:1px solid var(--line);border-radius:10px;padding:6px 10px;font-size:16px;color:var(--navy)}
+.btn{min-height:40px;border:1px solid var(--navy);background:#fff;color:var(--navy);border-radius:10px;padding:6px 14px;font-size:14px;font-family:inherit;cursor:pointer}
+.btn.primary,.btn.on{background:var(--navy);color:#fff}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.note{margin:8px 0;font-size:13px;color:var(--muted)}
+.err,.warn{margin:8px 0;font-size:14px;color:#a12d2d;background:#fdeeee;border:1px solid #f1c3c3;border-radius:10px;padding:8px 10px}
+.ok{margin:8px 0;font-size:14px;color:#1d6b43;background:#eaf6ef;border:1px solid #bfe3cf;border-radius:10px;padding:8px 10px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font-size:12px;background:#eef2f7;border-radius:999px;padding:2px 10px}
+.steps{list-style:none;margin:0;padding:0}
+.steps li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0;border-bottom:1px solid #eef2f7;font-size:14px}
+.steps li.sub{font-size:13px;color:var(--muted);padding-left:28px}
+.steps li.alert{background:#fff6e5;border:1px solid #f0d9a8;border-radius:10px;padding:8px 10px;margin:6px 0}
+.steps li.alert p{margin:0}
+.mk{display:inline-block;width:20px;text-align:center;color:#1d6b43;font-weight:700}
+.field{display:grid;grid-template-columns:auto auto 1fr auto;grid-template-areas:"prizes stadium main side" "prizes bench bench side";gap:10px}
+.stadzone{grid-area:stadium;align-self:start}
+.prizes{grid-area:prizes;display:grid;grid-template-columns:repeat(2,44px);grid-auto-rows:58px;gap:6px;align-content:start}
+.mainzone{grid-area:main;display:flex;gap:10px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.side{grid-area:side;display:flex;flex-direction:column;gap:8px}
+.benchrow{grid-area:bench;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.slot{border:2px dashed var(--line);border-radius:10px;background:#f8fafc;display:flex;align-items:center;justify-content:center;text-align:center;font-size:11px;font-family:inherit;color:var(--muted);padding:2px;min-width:0;overflow:hidden}
+button.slot{cursor:pointer}
+.slot.filled{border-style:solid;border-color:transparent;background:none;padding:0}
+.slot.sel{outline:2px solid var(--red)}
+.slot.pick{outline:2px solid #e0a100}
+.slot.act{width:130px;height:120px}
+.slot.stad{width:90px;height:120px}
+.slot.pile{width:64px;height:84px}
+.benchrow .slot{height:96px}
+.tile{position:relative;display:flex;flex-direction:column;gap:2px;justify-content:center;align-items:center;text-align:center;width:100%;height:100%;background:#fff;color:var(--navy);border:1px solid var(--line);border-radius:8px;padding:4px 5px;font-size:12px;line-height:1.3;font-family:inherit;overflow:hidden;word-break:break-all}
+.tile b{font-size:12px}
+.tag{font-size:10px;color:var(--muted);background:#eef2f7;border-radius:6px;padding:0 5px}
+.tile.back{background:var(--navy);color:#fff;border-color:var(--navy);font-size:10px}
+.tile.sel{border:2px solid var(--red);box-shadow:0 0 0 2px rgba(217,75,75,.2)}
+.tile.target{border:2px solid #e0a100;box-shadow:0 0 0 2px rgba(224,161,0,.25)}
+.tile.pk{cursor:pointer;padding-bottom:20px}
+.prizes .tile{font-size:10px}
+.bds{display:flex;flex-wrap:wrap;gap:2px;justify-content:center}
+.bd{font-size:10px;border-radius:6px;padding:0 4px;background:#fdeeee;color:#a12d2d}
+.bd.s{background:#fff3d6;color:#7a5400}
+.bd.n{background:#eef2f7;color:var(--muted)}
+.att{position:absolute;background:#e8eefc;border:1px solid #9fb2d6;border-radius:4px;font-size:9px;line-height:14px;height:14px;padding:0 3px;max-width:70%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hand{display:flex;gap:8px;overflow-x:auto;padding:4px 2px 10px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;scroll-snap-type:x proximity}
+.hand .tile{flex:0 0 92px;height:84px;cursor:pointer;scroll-snap-align:start}
+.msec{border:1px solid var(--line);border-radius:10px;background:#f8fafc;padding:10px;margin-bottom:8px}
+.msec p{margin:0 0 8px;font-size:14px}
+.badge{display:inline-block;font-size:12px;background:#eef2f7;border-radius:999px;padding:1px 10px;margin-left:6px;font-weight:400}
+.badge:empty{display:none}
+.coin{font-size:16px;color:var(--red)}
+small{font-size:11px;color:var(--muted)}
+#modal{position:fixed;inset:0;background:rgba(23,45,77,.55);display:none;align-items:center;justify-content:center;padding:12px;z-index:10}
+.mbox{background:#fff;border-radius:14px;max-width:640px;width:100%;max-height:85vh;overflow:auto;padding:14px}
+.mbox h2{font-size:15px;margin:0 0 10px}
+.mlist{display:flex;flex-wrap:wrap;gap:6px}
+.mlist .tile{width:92px;height:80px;flex:0 0 auto}
+.field,.mainzone,.benchrow{min-width:0}
+.tile[draggable=true]{cursor:grab;user-select:none;-webkit-user-select:none}
+.dragover{outline:3px dashed var(--red);outline-offset:-3px}
+.dndhint,.scrollhint{display:none}
+@media(hover:hover) and (pointer:fine){.dndhint{display:inline-block}}
+@media(pointer:coarse){.btn{min-height:44px}.hand .tile{height:92px}}
+@media(max-width:700px){.scrollhint{display:inline-block}}
+@media(max-width:520px){
+main{padding:8px}
+.panel{padding:10px;border-radius:12px}
+.field{gap:6px}
+.mainzone{flex-wrap:nowrap;gap:6px}
+.slot.act{flex:1 1 0;width:auto;max-width:130px;height:104px}
+.slot.stad{flex:0 0 56px;width:56px;height:104px}
+.slot.pile{width:52px;height:68px}
+.prizes{grid-template-columns:repeat(2,36px);grid-auto-rows:48px;gap:5px}
+.benchrow{gap:4px}
+.benchrow .slot{height:84px}
+.tile,.tile b{font-size:10px}
+.tile{padding:3px}
+.btn{padding:6px 10px;font-size:13px}
+.hand .tile{flex-basis:84px}
+.hand .tile,.hand .tile b{font-size:11px}
+}
+</style>
+</head>
+<body>
+<noscript><p class="err" style="margin:12px">このツールはJavaScriptを使います。ブラウザの設定でJavaScriptを有効にしてください。</p></noscript>
+<header><div class="wrap">
+<p class="sub">ポケカの教室</p>
+<h1>一人回しツール</h1>
+<p class="desc">デッキコードを読み込んで、初手と序盤の回りを一人で練習できます。カード効果は自動処理せず、盤面の管理だけを行います。</p>
+</div></header>
+<main>
+<section class="panel">
+<h2>デッキ読み込み</h2>
+<div class="row">
+<input type="text" id="code" placeholder="デッキコード（例：kfVVFv-GqGcMX-F5Vb51）" autocomplete="off" autocapitalize="none" spellcheck="false">
+<button type="button" class="btn primary" id="loadBtn">読み込む</button>
+</div>
+<div id="deckResult"></div>
+</section>
+<section class="panel">
+<h2>対戦準備</h2>
+<div id="battle"></div>
+</section>
+<section class="panel" id="ctrl"></section>
+<section class="panel">
+<h2>フィールド<span class="badge" id="phaseBadge"></span><span class="badge" id="prizeBadge"></span></h2>
+<div class="field" id="field"></div>
+</section>
+<section class="panel" id="menu" style="display:none"></section>
+<section class="panel" id="handArea"></section>
+</main>
+<div id="modal" role="dialog" aria-modal="true" aria-label="カード一覧"></div>
+<script>
+(function(){
+'use strict';
+var RELAY='https://pokeca-deck-relay.hareo-kasanashi.workers.dev/deck?code=';
+var CODE_RE=/^[A-Za-z0-9]+-[A-Za-z0-9]+-[A-Za-z0-9]+$/;
+var K_DECK='pokecaSoloPlay.deck.v1',K_STATE='pokecaSoloPlay.state.v1',HIST_MAX=100;
+var CAT_ORDER=['ポケモン','グッズ','ポケモンのどうぐ','サポート','スタジアム','エネルギー'];
+var STATUS=['どく','やけど','ねむり','まひ','こんらん'];
+var FLAGS=['supporterUsed','energyAttached','retreated'];
+var cards={},deckInfo=null,state=null,hist=[],storageOk=true;
+var ui={hand:null,pk:null,zone:null,mode:null,modal:null,msel:null,notice:'',error:'',restoreMsg:'',loading:false,noHist:false,coins:[]};
+
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+function shuffle(a){for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function lsGet(k){try{return localStorage.getItem(k);}catch(e){storageOk=false;return null;}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){storageOk=false;return false;}}
+function lsDel(k){try{localStorage.removeItem(k);}catch(e){}}
+
+function newState(){
+  return {turn:1,phase:'setup',deck:[],hand:[],prizes:[],prizesTotal:6,active:null,bench:[],stadium:null,discard:[],
+    pokemons:{},flags:{supporterUsed:false,energyAttached:false,retreated:false},firstTurn:true,
+    setup:{drawn:false,mulligans:0}};
+}
+function pcards(p){return [p.cardId].concat(p.stack,p.attached);}
+function prizeCount(){return state?state.prizes.filter(Boolean).length:0;}
+function totalCards(){
+  if(!state)return 0;
+  var n=state.deck.length+state.hand.length+prizeCount()+state.discard.length+(state.stadium?1:0);
+  Object.keys(state.pokemons).forEach(function(k){n+=pcards(state.pokemons[k]).length;});
+  return n;
+}
+function removePokemon(pid){
+  var s=state;
+  if(s.active===pid)s.active=null;else s.bench=s.bench.filter(function(x){return x!==pid;});
+  delete s.pokemons[pid];
+}
+
+function parseDeck(data){
+  if(!data||!Array.isArray(data.cards))throw new Error('shape');
+  var list={},ids=[],n=0,byCat={},basic=0;
+  data.cards.forEach(function(c){
+    var cnt=c?Number(c.count):NaN;
+    if(!c||typeof c.name!=='string'||!c.name||!isFinite(cnt)||cnt<1||cnt>60||Math.floor(cnt)!==cnt)throw new Error('shape');
+    var cat=(typeof c.category==='string'&&c.category)?c.category:'分類なし';
+    for(var i=0;i<cnt;i++){
+      n++;
+      var id='c'+n;
+      list[id]={id:id,name:c.name,category:cat,stage:typeof c.stage==='string'?c.stage:'',isBasic:c.isBasic===true,
+        expansion:typeof c.expansion==='string'?c.expansion:'',number:typeof c.number==='string'?c.number:''};
+      ids.push(id);
+      byCat[cat]=(byCat[cat]||0)+1;
+      if(c.isBasic===true)basic++;
+    }
+  });
+  return {cards:list,info:{ids:ids,total:ids.length,basicTotal:basic,byCat:byCat}};
+}
+
+function loadDeck(){
+  var code=$('code').value.trim();
+  ui.error='';ui.notice='';ui.restoreMsg='';ui.hand=ui.pk=ui.zone=ui.mode=ui.modal=ui.msel=null;
+  if(!CODE_RE.test(code)){
+    ui.error='デッキコードの形式が正しくありません。英数字3ブロックをハイフンでつないだ形式（例：kfVVFv-GqGcMX-F5Vb51）で入力してください。';
+    render();return;
+  }
+  cards={};deckInfo=null;state=null;hist=[];ui.loading=true;render();
+  var ctrl=new AbortController();
+  var timer=setTimeout(function(){ctrl.abort();},15000);
+  fetch(RELAY+encodeURIComponent(code),{signal:ctrl.signal})
+    .then(function(r){if(!r.ok)throw new Error('http'+r.status);return r.json();})
+    .then(function(d){
+      var p=parseDeck(d);cards=p.cards;deckInfo=p.info;state=newState();hist=[];
+      lsSet(K_DECK,JSON.stringify({code:code,cards:cards,info:deckInfo}));
+    })
+    .catch(function(e){
+      var m=e&&e.message?String(e.message):'';
+      if(e&&e.name==='AbortError')ui.error='読み込みがタイムアウトしました。しばらくしてからもう一度お試しください。';
+      else if(m==='shape'||e instanceof SyntaxError)ui.error='中継サーバーの応答が想定と異なります。時間をおいて再試行してください。';
+      else if(m==='http404'||m==='http400')ui.error='デッキが見つかりませんでした。デッキコードをご確認ください。';
+      else if(m.indexOf('http')===0)ui.error='中継サーバーでエラーが発生しました（'+m.replace('http','')+'）。時間をおいて再試行してください。';
+      else ui.error=(navigator.onLine===false?'オフラインのようです。':'通信に失敗しました。')+'ネットワーク接続をご確認のうえ、もう一度「読み込む」を押してください。';
+    })
+    .then(function(){clearTimeout(timer);ui.loading=false;render();});
+}
+
+function validDeck(o){
+  if(!o||typeof o!=='object'||!o.cards||typeof o.cards!=='object'||!o.info||!Array.isArray(o.info.ids))return false;
+  var ids=o.info.ids,seen={},i;
+  for(i=0;i<ids.length;i++){
+    var c=o.cards[ids[i]];
+    if(!c||seen[ids[i]]||typeof c.name!=='string'||typeof c.category!=='string'||typeof c.stage!=='string'||typeof c.isBasic!=='boolean')return false;
+    seen[ids[i]]=1;
+  }
+  return Object.keys(o.cards).length===ids.length&&o.info.total===ids.length&&typeof o.info.basicTotal==='number'&&!!o.info.byCat&&typeof o.info.byCat==='object';
+}
+function validState(s){
+  function isArr(a){return Array.isArray(a);}
+  function isId(x){return typeof x==='string'&&!!cards[x];}
+  var i;
+  if(!s||typeof s!=='object')return false;
+  if(!(Number.isInteger(s.turn)&&s.turn>=1)||(s.phase!=='setup'&&s.phase!=='playing'))return false;
+  if(!isArr(s.deck)||!isArr(s.hand)||!isArr(s.prizes)||!isArr(s.discard)||!isArr(s.bench))return false;
+  if(s.prizesTotal!==6||s.prizes.length>6||s.bench.length>5)return false;
+  if(!s.flags||typeof s.flags!=='object'||typeof s.firstTurn!=='boolean'||!s.setup||typeof s.setup.drawn!=='boolean'||!Number.isInteger(s.setup.mulligans))return false;
+  for(i=0;i<FLAGS.length;i++){if(typeof s.flags[FLAGS[i]]!=='boolean')return false;}
+  if((s.active!==null&&typeof s.active!=='string')||(s.stadium!==null&&!isId(s.stadium)))return false;
+  if(!s.pokemons||typeof s.pokemons!=='object')return false;
+  var all=[].concat(s.deck,s.hand,s.discard,s.prizes.filter(function(x){return x!==null;}));
+  if(s.stadium)all.push(s.stadium);
+  var pids=Object.keys(s.pokemons),used=s.active?[s.active].concat(s.bench):s.bench.slice();
+  if(used.length!==pids.length)return false;
+  for(i=0;i<pids.length;i++){
+    var p=s.pokemons[pids[i]];
+    if(used.indexOf(pids[i])<0||!p||!isId(p.cardId)||!isArr(p.stack)||!isArr(p.attached)||!isArr(p.status))return false;
+    if(!Number.isInteger(p.damage)||p.damage<0||p.damage%10!==0)return false;
+    if(!p.status.every(function(n){return STATUS.indexOf(n)>=0;}))return false;
+    all=all.concat(p.cardId,p.stack,p.attached);
+  }
+  var seen={};
+  for(i=0;i<all.length;i++){
+    if(!isId(all[i])||seen[all[i]])return false;
+    seen[all[i]]=1;
+  }
+  return all.length===(s.setup.drawn?deckInfo.total:0);
+}
+function restore(){
+  var rd=lsGet(K_DECK),rs=lsGet(K_STATE),o=null,s=null;
+  if(rd===null&&rs===null)return;
+  try{o=JSON.parse(rd);}catch(e){o=null;}
+  if(rd===null||!validDeck(o)){
+    lsDel(K_DECK);lsDel(K_STATE);
+    ui.restoreMsg='保存されたデータが壊れていたため、初期状態に戻しました。デッキコードを読み込み直してください。';
+    return;
+  }
+  cards=o.cards;deckInfo=o.info;
+  $('code').value=typeof o.code==='string'?o.code:'';
+  if(rs!==null){
+    try{s=JSON.parse(rs);}catch(e){s=null;}
+    if(!validState(s)){
+      lsDel(K_STATE);s=null;
+      ui.restoreMsg='保存された盤面データが壊れていたため、盤面を初期状態に戻しました。';
+    }
+  }
+  state=s||newState();
+}
+
+function needMulligan(){
+  var s=state;
+  return !!s&&s.phase==='setup'&&s.setup.drawn&&!s.active&&s.bench.length===0&&
+    !s.hand.some(function(id){return cards[id].isBasic===true;});
+}
+function checkReady(){
+  var s=state;
+  if(s&&s.phase==='setup'&&s.active&&s.prizes.length===s.prizesTotal){
+    s.phase='playing';s.turn=1;
+    ui.notice+=' 対戦準備が完了しました。ターン1です。';
+  }
+}
+function takeHand(){
+  var s=state,id=ui.hand;
+  if(!id)return null;
+  var i=s.hand.indexOf(id);
+  if(i<0)return null;
+  s.hand.splice(i,1);ui.hand=null;
+  return id;
+}
+function place(zone){
+  var s=state,id=ui.hand,c=id?cards[id]:null;
+  if(!s||!c||c.isBasic!==true||s.hand.indexOf(id)<0)return;
+  if(zone==='active'&&s.active){ui.notice='バトル場にはすでにポケモンがいます。';return;}
+  if(zone==='bench'&&s.bench.length>=5){ui.notice='ベンチは5体までです。';return;}
+  takeHand();
+  var pid='p'+id;
+  s.pokemons[pid]={cardId:id,stack:[],attached:[],damage:0,status:[]};
+  if(zone==='active')s.active=pid;else s.bench.push(pid);
+  ui.notice=c.name+'を'+(zone==='active'?'バトル場':'ベンチ')+'に出しました。';
+}
+function dropIds(id){
+  if(ui.modal&&ui.modal.ids){var i=ui.modal.ids.indexOf(id);if(i>=0)ui.modal.ids.splice(i,1);}
+}
+function deckPull(){
+  var s=state,id=ui.msel;
+  if(!id||s.deck.indexOf(id)<0)return null;
+  s.deck.splice(s.deck.indexOf(id),1);ui.msel=null;
+  return id;
+}
+function attDetach(toHand){
+  var s=state,m=ui.modal,id=ui.msel,p=m?s.pokemons[m.pid]:null;
+  if(!p||!id)return;
+  var i=p.attached.indexOf(id);
+  if(i<0)return;
+  p.attached.splice(i,1);
+  (toHand?s.hand:s.discard).push(id);
+  ui.msel=null;
+  ui.notice=cards[id].name+'を'+(toHand?'手札に戻しました。':'トラッシュへ送りました。');
+}
+
+var acts={
+  draw7:function(){
+    var s=state;
+    if(!s||s.phase!=='setup'||s.setup.drawn||deckInfo.total!==60)return;
+    s.deck=shuffle(deckInfo.ids.slice());
+    s.hand=s.deck.splice(0,7);
+    s.setup.drawn=true;ui.hand=null;
+    ui.notice='山札をシャッフルして、手札を7枚引きました。';
+  },
+  mulligan:function(){
+    var s=state;
+    if(!needMulligan())return;
+    s.deck=shuffle(s.deck.concat(s.hand));
+    s.hand=s.deck.splice(0,7);
+    s.setup.mulligans++;ui.hand=null;
+    ui.notice='マリガンしました（'+s.setup.mulligans+'回目）。手札を山札に戻し、シャッフルして7枚引き直しました。';
+  },
+  prizes6:function(){
+    var s=state;
+    if(!s||s.phase!=='setup'||!s.setup.drawn||s.prizes.length>0||needMulligan()||s.deck.length<s.prizesTotal)return;
+    s.prizes=s.deck.splice(0,s.prizesTotal);
+    ui.notice='山札の上から'+s.prizesTotal+'枚をサイドに置きました。';
+  },
+  toActive:function(){place('active');},
+  toBench:function(){place('bench');},
+  evolve:function(){
+    var s=state,p=s.pokemons[ui.pk],c=ui.hand?cards[ui.hand]:null;
+    if(!p||!c||c.category!=='ポケモン'||c.isBasic===true)return;
+    var id=takeHand();if(!id)return;
+    p.stack.unshift(p.cardId);p.cardId=id;
+    ui.notice=cards[p.stack[0]].name+'を'+c.name+'に進化させました。';
+  },
+  attach:function(){
+    var s=state,p=s.pokemons[ui.pk],c=ui.hand?cards[ui.hand]:null;
+    if(!p||!c||(c.category!=='エネルギー'&&c.category!=='ポケモンのどうぐ'))return;
+    var id=takeHand();if(!id)return;
+    p.attached.push(id);
+    ui.notice=c.name+'を'+cards[p.cardId].name+'につけました。';
+  },
+  asStadium:function(){
+    var s=state,c=ui.hand?cards[ui.hand]:null;
+    if(!c||c.category!=='スタジアム')return;
+    var id=takeHand();if(!id)return;
+    if(s.stadium)s.discard.push(s.stadium);
+    s.stadium=id;
+    ui.notice=c.name+'をスタジアムに出しました。';
+  },
+  trashHand:function(){
+    var id=ui.hand,c=id?cards[id]:null,t=takeHand();
+    if(!t)return;
+    state.discard.push(t);ui.notice=c.name+'をトラッシュへ送りました。';
+  },
+  handTop:function(){var c=ui.hand?cards[ui.hand]:null,t=takeHand();if(!t)return;state.deck.unshift(t);ui.notice=c.name+'を山札の上に置きました。';},
+  handBottom:function(){var c=ui.hand?cards[ui.hand]:null,t=takeHand();if(!t)return;state.deck.push(t);ui.notice=c.name+'を山札の下に戻しました。';},
+  dmgUp:function(){var p=state.pokemons[ui.pk];if(p)p.damage+=10;},
+  dmgDn:function(){var p=state.pokemons[ui.pk];if(p&&p.damage>0)p.damage-=10;},
+  status:function(t){
+    var p=state.pokemons[ui.pk];
+    if(!p)return;
+    var n=t.dataset.st,i=p.status.indexOf(n);
+    if(i>=0)p.status.splice(i,1);else p.status.push(n);
+  },
+  startSwap:function(){if(state.bench.length&&ui.pk===state.active)ui.mode='swap';},
+  startRetreat:function(){if(state.bench.length&&ui.pk===state.active)ui.mode='retreat';},
+  swapBench:function(){
+    var s=state,i=s.bench.indexOf(ui.pk);
+    if(i<0||!s.active)return;
+    s.bench[i]=s.active;s.active=ui.pk;
+    ui.notice='バトル場のポケモンと入れ替えました。';
+  },
+  promote:function(){
+    var s=state,i=s.bench.indexOf(ui.pk);
+    if(i<0||s.active)return;
+    s.bench.splice(i,1);s.active=ui.pk;
+    ui.notice='バトル場に出しました。';
+  },
+  faint:function(){
+    var s=state,pid=ui.pk,p=s.pokemons[pid];
+    if(!p)return;
+    var wasActive=s.active===pid,list=pcards(p),name=cards[p.cardId].name;
+    list.forEach(function(id){s.discard.push(id);});
+    removePokemon(pid);ui.pk=null;
+    ui.notice=name+'がきぜつしました（付属カードを含む'+list.length+'枚をトラッシュへ送りました）。'+(wasActive?'バトル場が空です。ベンチから繰り上げてください。':'');
+  },
+  viewStack:function(){if(state.pokemons[ui.pk]){ui.modal={kind:'stack',pid:ui.pk};ui.msel=null;}},
+  takePrize:function(){if(prizeCount()>0){ui.mode='prize';ui.hand=ui.pk=ui.zone=null;}},
+  cancel:function(){ui.mode=null;},
+  draw1:function(){
+    var s=state;
+    if(!s.setup.drawn){ui.notice='先に対戦準備で手札7枚を引いてください。';return;}
+    if(!s.deck.length){ui.notice='山札がありません。';return;}
+    s.hand.push(s.deck.shift());ui.notice='山札から1枚引きました。';
+  },
+  look3:function(){ui.modal={kind:'deck',n:3,ids:state.deck.slice(0,3)};ui.msel=null;},
+  look5:function(){ui.modal={kind:'deck',n:5,ids:state.deck.slice(0,5)};ui.msel=null;},
+  lookAll:function(){ui.modal={kind:'deck',n:0,ids:null};ui.msel=null;},
+  shuffleDeck:function(){shuffle(state.deck);ui.notice='山札をシャッフルしました。';},
+  stadiumTrash:function(){var s=state;if(!s.stadium)return;s.discard.push(s.stadium);s.stadium=null;ui.zone=null;ui.notice='スタジアムをトラッシュへ送りました。';},
+  mTake:function(){var id=deckPull();if(!id)return;state.hand.push(id);dropIds(id);ui.notice=cards[id].name+'を手札に加えました。';},
+  mTop:function(){var id=deckPull();if(!id)return;state.deck.unshift(id);ui.notice=cards[id].name+'を山札の上に置きました。';},
+  mBottom:function(){var id=deckPull();if(!id)return;state.deck.push(id);dropIds(id);ui.notice=cards[id].name+'を山札の下に戻しました。';},
+  mTrash:function(){var id=deckPull();if(!id)return;state.discard.push(id);dropIds(id);ui.notice=cards[id].name+'をトラッシュへ送りました。';},
+  mShuffleClose:function(){shuffle(state.deck);ui.modal=null;ui.msel=null;ui.notice='山札をシャッフルしました。';},
+  mAttHand:function(){attDetach(true);},
+  mAttTrash:function(){attDetach(false);},
+  closeModal:function(){ui.modal=null;ui.msel=null;},
+  flag:function(t){
+    var k=t.dataset.flag;
+    if(FLAGS.indexOf(k)<0)return;
+    state.flags[k]=!state.flags[k];
+  },
+  endTurn:function(){
+    var s=state;
+    if(s.phase!=='playing')return;
+    s.turn+=1;s.firstTurn=false;
+    s.flags={supporterUsed:false,energyAttached:false,retreated:false};
+    ui.mode=null;
+    ui.notice='番を終えました。ターン'+s.turn+'です（目印フラグをリセットしました）。';
+  },
+  coin:function(){
+    ui.coins.push(Math.random()<0.5?'オモテ':'ウラ');
+    if(ui.coins.length>5)ui.coins.shift();
+  },
+  undo:function(){
+    if(!hist.length)return;
+    state=JSON.parse(hist.pop());
+    ui.mode=null;ui.noHist=true;
+    ui.notice='1手戻しました。';
+  },
+  restart:function(){
+    if(!deckInfo||!state)return;
+    if(!window.confirm('現在の盤面を破棄して、同じデッキで最初からやり直します。よろしいですか？\n（この操作は「1手戻す」で戻せません）'))return;
+    state=newState();hist=[];
+    ui.hand=ui.pk=ui.zone=ui.mode=ui.modal=ui.msel=null;ui.noHist=true;
+    ui.notice='最初からやり直します。「シャッフルして手札7枚を引く」から始めてください。';
+  }
+};
+
+function pickPk(pid){
+  var s=state;
+  if(ui.mode==='swap'||ui.mode==='retreat'){
+    var i=s.bench.indexOf(pid);
+    if(i>=0&&s.active){
+      s.bench[i]=s.active;s.active=pid;
+      if(ui.mode==='retreat'){s.flags.retreated=true;ui.notice='にげました（ベンチのポケモンと交換）。';}
+      else ui.notice='ベンチのポケモンと入れ替えました。';
+      ui.mode=null;ui.pk=null;
+      return;
+    }
+  }
+  ui.mode=null;ui.zone=null;ui.pk=(ui.pk===pid)?null:pid;
+}
+function zonePick(z){
+  if(z==='trash'){ui.modal={kind:'trash'};ui.msel=null;return;}
+  ui.hand=null;ui.pk=null;ui.zone=(ui.zone===z)?null:z;
+}
+function takePrizeAt(i){
+  var s=state;
+  if(!s.prizes[i])return;
+  s.hand.push(s.prizes[i]);s.prizes[i]=null;ui.mode=null;
+  ui.notice='サイドを1枚取って手札に加えました（サイド残り'+prizeCount()+'枚）。';
+}
+
+function face(c){
+  return '<b>'+esc(c.name)+'</b><span class="tag">'+esc(c.category)+'</span>'+
+    (c.category==='ポケモン'&&c.stage?'<span class="tag">'+esc(c.stage)+'</span>':'');
+}
+function mark(b){return '<span class="mk">'+(b?'✔':'・')+'</span>';}
+function btn(act,label,dis,cls){
+  return '<button type="button" class="btn'+(cls?' '+cls:'')+'" data-act="'+act+'"'+(dis?' disabled':'')+'>'+label+'</button>';
+}
+function menuOn(){return !!state&&state.setup.drawn;}
+
+function renderDeck(){
+  var h='';
+  if(ui.restoreMsg)h+='<p class="warn" role="status">'+esc(ui.restoreMsg)+'</p>';
+  if(ui.loading)h+='<p class="note">読み込み中です…</p>';
+  if(ui.error)h+='<p class="err" role="alert">'+esc(ui.error)+'</p>';
+  if(!storageOk)h+='<p class="note">この環境ではブラウザへの保存ができないため、ページを再読み込みすると盤面とデッキは消えます。</p>';
+  if(!deckInfo&&!ui.loading&&!ui.error&&!ui.restoreMsg)h+='<p class="note">デッキコードを入力して「読み込む」を押すと、そのデッキで対戦準備を始められます。</p>';
+  if(deckInfo){
+    h+='<p style="margin:10px 0 6px"><b>合計 '+deckInfo.total+'枚</b>／たねポケモン '+deckInfo.basicTotal+'枚</p><div class="chips">';
+    var keys=CAT_ORDER.filter(function(k){return deckInfo.byCat[k];}).concat(
+      Object.keys(deckInfo.byCat).filter(function(k){return CAT_ORDER.indexOf(k)<0;}));
+    keys.forEach(function(k){h+='<span class="chip">'+esc(k)+' '+deckInfo.byCat[k]+'枚</span>';});
+    h+='</div>';
+    if(deckInfo.total!==60)h+='<p class="warn">デッキの合計が60枚ではありません（'+deckInfo.total+'枚）。対戦を始められません。</p>';
+  }
+  $('deckResult').innerHTML=h;
+  $('loadBtn').disabled=ui.loading;
+}
+
+function renderBattle(){
+  var s=state,el=$('battle');
+  if(!s||!deckInfo){el.innerHTML='<p class="note">デッキを読み込むと、対戦準備を始められます。</p>';return;}
+  var ok=deckInfo.total===60,d=s.setup.drawn,h='';
+  if(!ok)h+='<p class="warn">デッキが60枚ではないため、対戦を始められません。</p>';
+  if(ui.notice&&!menuOn())h+='<p class="note" role="status">'+esc(ui.notice)+'</p>';
+  h+='<ol class="steps">';
+  h+='<li>'+mark(d)+'<button type="button" class="btn primary" data-act="draw7"'+(ok&&!d&&s.phase==='setup'?'':' disabled')+'>シャッフルして手札7枚を引く</button></li>';
+  if(d)h+='<li class="sub">マリガン回数：'+s.setup.mulligans+'回</li>';
+  if(needMulligan())h+='<li class="alert"><p>たねポケモンがいません。マリガンしますか？</p><button type="button" class="btn red" data-act="mulligan">マリガンする（手札を山札に戻して引き直す）</button></li>';
+  h+='<li>'+mark(!!s.active)+'<span>手札のたねポケモンをタップして、バトル場かベンチに出す（バトル場 '+(s.active?1:0)+'/1・ベンチ '+s.bench.length+'/5）</span></li>';
+  h+='<li>'+mark(s.prizes.length===s.prizesTotal)+'<button type="button" class="btn primary" data-act="prizes6"'+
+    (s.phase==='setup'&&d&&s.prizes.length===0&&!needMulligan()&&s.deck.length>=s.prizesTotal?'':' disabled')+'>サイド6枚を置く</button></li>';
+  h+='</ol>';
+  if(s.phase==='playing')h+='<p class="ok">対戦準備が完了しました（ターン'+s.turn+'）。</p>';
+  el.innerHTML=h;
+}
+
+function renderCtrl(){
+  var s=state,h='<h2>対戦操作</h2>';
+  if(s){
+    h+='<p style="margin:0 0 8px"><b>'+(s.phase==='playing'?'ターン'+s.turn:'対戦準備中')+'</b>'+
+      (s.phase==='playing'&&s.firstTurn?'<span class="badge">先攻1ターン目</span>':'')+'</p>';
+    h+='<p class="note" style="margin:0 0 6px">目印フラグ（表示のみ・タップで付け外し。操作は止めません）</p><div class="row" style="margin-bottom:10px">';
+    [['supporterUsed','サポート済'],['energyAttached','手張り済'],['retreated','にげ済']].forEach(function(f){
+      var on=s.flags[f[0]];
+      h+='<button type="button" class="btn'+(on?' on':'')+'" data-act="flag" data-flag="'+f[0]+'" aria-pressed="'+(on?'true':'false')+'">'+f[1]+'</button>';
+    });
+    h+='</div>';
+  }
+  if(!s)h+='<p class="note" style="margin:0 0 8px">デッキを読み込むと、ターン管理や1手戻すなどの操作が使えます（コイントスはいつでも使えます）。</p>';
+  h+='<div class="row">'+btn('draw1','山札から1枚引く',!s)+btn('coin','コイントス')+btn('endTurn','番を終える',!s||s.phase!=='playing')+
+    btn('undo','1手戻す（Undo）',!hist.length)+btn('restart','最初からやり直す',!s,'red')+'</div>';
+  if(ui.coins.length){
+    var rev=ui.coins.slice().reverse();
+    h+='<p class="note" style="margin:8px 0 0">コイントス：<b class="coin">'+rev[0]+'</b>　<small>履歴（新しい順・直近5回）：'+rev.join('・')+'</small></p>';
+  }
+  $('ctrl').innerHTML=h;
+}
+
+function pkHTML(pid,tgt){
+  var p=state.pokemons[pid],c=cards[p.cardId],bd='',att='';
+  if(p.damage>0)bd+='<span class="bd">ダメカン '+p.damage+'</span>';
+  p.status.forEach(function(n){bd+='<span class="bd s">'+n+'</span>';});
+  if(p.stack.length)bd+='<span class="bd n">進化元 '+p.stack.length+'</span>';
+  if(p.attached.length)bd+='<span class="bd n">付属 '+p.attached.length+'</span>';
+  p.attached.forEach(function(id,i){
+    var o=2+Math.min(i,5)*4;
+    att+='<span class="att" style="right:'+o+'px;bottom:'+o+'px">'+esc(cards[id].name)+'</span>';
+  });
+  return '<div role="button" tabindex="0" draggable="true" class="tile pk'+(ui.pk===pid?' sel':'')+(tgt?' target':'')+'" data-pk="'+pid+'"><b>'+esc(c.name)+'</b>'+
+    (c.stage?'<span class="tag">'+esc(c.stage)+'</span>':'')+'<span class="bds">'+bd+'</span>'+att+'</div>';
+}
+
+function renderField(){
+  var s=state||newState(),h='',tgt=(ui.mode==='swap'||ui.mode==='retreat'),i;
+  h+='<div class="prizes" aria-label="サイド">';
+  for(i=0;i<s.prizesTotal;i++){
+    if(s.prizes[i])h+=ui.mode==='prize'?
+      '<button type="button" class="slot filled pick" data-prize="'+i+'"><div class="tile back">サイド</div></button>':
+      '<div class="slot filled"><div class="tile back">サイド</div></div>';
+    else h+='<div class="slot">サイド</div>';
+  }
+  h+='</div>';
+  if(s.stadium)h+='<button type="button" class="slot stad stadzone filled'+(ui.zone==='stadium'?' sel':'')+'" data-zone="stadium" data-drop="stadium"><div class="tile">'+face(cards[s.stadium])+'</div></button>';
+  else h+='<div class="slot stad stadzone" data-drop="stadium">スタジアム</div>';
+  h+='<div class="mainzone">';
+  h+=s.active?'<div class="slot act filled" data-drop="active">'+pkHTML(s.active,false)+'</div>':'<div class="slot act" data-drop="active">バトル場</div>';
+  h+='</div><div class="side">';
+  h+='<button type="button" class="slot pile filled'+(ui.zone==='deck'?' sel':'')+'" data-zone="deck" data-drop="deck"><div class="tile back"><b>山札</b><span>'+s.deck.length+'枚</span></div></button>';
+  h+='<button type="button" class="slot pile" data-zone="trash" data-drop="trash"><div><div>トラッシュ</div><b>'+s.discard.length+'枚</b></div></button></div>';
+  h+='<div class="benchrow">';
+  for(i=0;i<5;i++){
+    h+=i<s.bench.length?'<div class="slot filled" data-drop="bench">'+pkHTML(s.bench[i],tgt)+'</div>':'<div class="slot" data-drop="bench">ベンチ</div>';
+  }
+  h+='</div>';
+  $('field').innerHTML=h;
+  $('phaseBadge').textContent=!state?'':(s.phase==='setup'?'準備中':'ターン'+s.turn);
+  $('prizeBadge').textContent=prizeCount()>0?'サイド残り'+prizeCount()+'枚':'';
+}
+
+function renderMenu(){
+  var s=state,el=$('menu');
+  if(!menuOn()){el.style.display='none';el.innerHTML='';return;}
+  var h='<h2>場の操作</h2>',c=ui.hand?cards[ui.hand]:null,p=ui.pk?s.pokemons[ui.pk]:null;
+  el.style.display='';
+  if(ui.notice)h+='<p class="note" role="status">'+esc(ui.notice)+'</p>';
+  if(ui.mode){
+    h+='<div class="msec"><p><b>'+(ui.mode==='prize'?'取るサイドの枠をタップしてください（ウラのまま選びます）。':
+      (ui.mode==='retreat'?'にげる：交換するベンチのポケモンをタップしてください。':'入れ替えるベンチのポケモンをタップしてください。'))+'</b></p>'+btn('cancel','やめる')+'</div>';
+    el.innerHTML=h;return;
+  }
+  if(c){
+    h+='<div class="msec"><p><b>手札：'+esc(c.name)+'</b></p><div class="row">';
+    var need=false;
+    if(c.category==='ポケモン'){
+      if(c.isBasic===true)h+=btn('toActive','バトル場に出す',!!s.active)+btn('toBench','ベンチに出す',s.bench.length>=5);
+      else{h+=btn('evolve','進化させる',!p);need=!p;}
+    }else if(c.category==='エネルギー'||c.category==='ポケモンのどうぐ'){h+=btn('attach','選んだポケモンにつける',!p);need=!p;}
+    else if(c.category==='スタジアム')h+=btn('asStadium','スタジアムとして出す');
+    h+=btn('trashHand',['グッズ','サポート','スタジアム'].indexOf(c.category)>=0?'使う（トラッシュへ）':'トラッシュへ送る')+
+      btn('handTop','山札の上に置く')+btn('handBottom','山札の下に戻す')+'</div>';
+    if(need)h+='<p class="note" style="margin:8px 0 0">対象にする場のポケモンもタップして選んでください。</p>';
+    h+='</div>';
+  }
+  if(p){
+    var isAct=s.active===ui.pk;
+    h+='<div class="msec"><p><b>'+(isAct?'バトル場':'ベンチ')+'：'+esc(cards[p.cardId].name)+'</b>（ダメカン '+p.damage+'）</p>';
+    h+='<div class="row">'+btn('dmgUp','ダメカン +10')+btn('dmgDn','ダメカン -10',p.damage<=0)+'</div><div class="row" style="margin-top:6px">';
+    STATUS.forEach(function(n){h+='<button type="button" class="btn'+(p.status.indexOf(n)>=0?' on':'')+'" data-act="status" data-st="'+n+'">'+n+'</button>';});
+    h+='</div><div class="row" style="margin-top:6px">';
+    if(isAct)h+=btn('startSwap','ベンチと入れ替える',!s.bench.length)+btn('startRetreat','にげる',!s.bench.length);
+    else h+=s.active?btn('swapBench','バトル場と入れ替える'):btn('promote','バトル場に出す（繰り上げ）');
+    h+=btn('viewStack','進化元・付属カードを見る')+btn('faint','きぜつ',false,'red')+'</div></div>';
+  }
+  if(ui.zone==='deck')h+='<div class="msec"><p><b>山札（'+s.deck.length+'枚）</b></p><div class="row">'+btn('draw1','1枚引く',!s.deck.length)+
+    btn('look3','上から3枚を見る',!s.deck.length)+btn('look5','上から5枚を見る',!s.deck.length)+
+    btn('lookAll','全部見る（サーチ）',!s.deck.length)+btn('shuffleDeck','シャッフル')+'</div></div>';
+  if(ui.zone==='stadium'&&s.stadium)h+='<div class="msec"><p><b>スタジアム：'+esc(cards[s.stadium].name)+'</b></p>'+btn('stadiumTrash','トラッシュへ送る')+'</div>';
+  if(!c&&!p&&!ui.zone)h+='<p class="note">操作したい手札・場のポケモン・山札・スタジアムをタップしてください。</p>';
+  h+='<div class="row">'+btn('takePrize','サイドを1枚取る',prizeCount()===0)+'</div>';
+  el.innerHTML=h;
+}
+
+function renderHand(){
+  var hand=state?state.hand:[];
+  var h='<h2 style="margin:0 0 10px">手札 '+hand.length+'枚'+(hand.length>3?'<span class="badge scrollhint">横にスクロールできます</span>':'')+
+    (hand.length?'<span class="badge dndhint">ドラッグ＆ドロップでも操作できます</span>':'')+'</h2>';
+  if(!hand.length)h+='<p class="note">'+(state&&state.setup.drawn?'手札にカードはありません。':'対戦準備で手札7枚を引くと、ここに表示されます。')+'</p>';
+  else{
+    h+='<div class="hand">';
+    hand.forEach(function(id){
+      h+='<div role="button" tabindex="0" draggable="true" class="tile'+(ui.hand===id?' sel':'')+'" data-hand="'+id+'">'+face(cards[id])+'</div>';
+    });
+    h+='</div>';
+  }
+  $('handArea').innerHTML=h;
+}
+
+function cmp(a,b){
+  var x=cards[a],y=cards[b],i=CAT_ORDER.indexOf(x.category),j=CAT_ORDER.indexOf(y.category);
+  return (i-j)||x.name.localeCompare(y.name,'ja');
+}
+function modalItems(){
+  var m=ui.modal,s=state;
+  if(m.kind==='deck')return m.ids?m.ids.filter(function(id){return s.deck.indexOf(id)>=0;}):s.deck.slice().sort(cmp);
+  if(m.kind==='trash')return s.discard.slice().reverse();
+  return s.pokemons[m.pid].attached.slice();
+}
+function renderModal(){
+  var el=$('modal'),m=ui.modal,s=state;
+  if(!m||!s){el.style.display='none';el.innerHTML='';return;}
+  var items=modalItems(),title,h='';
+  if(ui.msel&&items.indexOf(ui.msel)<0)ui.msel=null;
+  if(m.kind==='deck')title=m.n?'山札の上から'+m.n+'枚':'山札（全部・名前順）';
+  else if(m.kind==='trash')title='トラッシュ（'+s.discard.length+'枚・新しい順）';
+  else title=cards[s.pokemons[m.pid].cardId].name+'の進化元・付属カード';
+  h+='<div class="mbox"><h2>'+esc(title)+'</h2>';
+  if(m.kind==='stack'){
+    var p=s.pokemons[m.pid];
+    h+='<p class="note">進化元（'+p.stack.length+'枚）：'+(p.stack.length?p.stack.map(function(id){return esc(cards[id].name);}).join('、'):'なし')+'</p>';
+    h+='<p class="note">付属カード（'+p.attached.length+'枚）：</p>';
+  }
+  if(!items.length)h+='<p class="note">'+(m.kind==='deck'?'山札にカードがありません。':(m.kind==='trash'?'トラッシュにカードはありません。':'付属カードはありません。'))+'</p>';
+  else{
+    h+='<div class="mlist">';
+    items.forEach(function(id){
+      var inner=face(cards[id]);
+      h+=m.kind==='trash'?'<div class="tile">'+inner+'</div>':
+        '<button type="button" class="tile'+(ui.msel===id?' sel':'')+'" data-m="'+id+'">'+inner+'</button>';
+    });
+    h+='</div>';
+  }
+  if(m.kind==='deck'){
+    h+='<div class="row" style="margin-top:10px">'+btn('mTake','手札に加える',!ui.msel)+btn('mTop','山札の上に置く',!ui.msel)+
+      btn('mBottom','山札の下に戻す',!ui.msel)+btn('mTrash','トラッシュへ',!ui.msel)+'</div>';
+    h+='<div class="row" style="margin-top:8px">'+btn('mShuffleClose','シャッフルして閉じる',false,'primary')+btn('closeModal','閉じる')+'</div>';
+  }else if(m.kind==='stack'){
+    h+='<div class="row" style="margin-top:10px">'+btn('mAttHand','手札に戻す',!ui.msel)+btn('mAttTrash','トラッシュへ',!ui.msel)+btn('closeModal','閉じる')+'</div>';
+  }else h+='<div class="row" style="margin-top:10px">'+btn('closeModal','閉じる')+'</div>';
+  h+='</div>';
+  el.innerHTML=h;el.style.display='flex';
+}
+
+function sanitize(){
+  var s=state;
+  if(!s){ui.hand=ui.pk=ui.zone=ui.mode=ui.modal=ui.msel=null;return;}
+  if(ui.hand&&s.hand.indexOf(ui.hand)<0)ui.hand=null;
+  if(ui.pk&&!s.pokemons[ui.pk])ui.pk=null;
+  if(ui.zone==='stadium'&&!s.stadium)ui.zone=null;
+  if(ui.modal&&ui.modal.kind==='stack'&&!s.pokemons[ui.modal.pid])ui.modal=null;
+  if(!ui.modal)ui.msel=null;
+}
+function render(){
+  sanitize();
+  renderDeck();renderBattle();renderCtrl();renderField();renderMenu();renderHand();renderModal();
+  if(state){
+    lsSet(K_STATE,JSON.stringify(state));
+    if(state.setup.drawn&&totalCards()!==60)console.error('カード総数が60枚ではありません：',totalCards());
+  }
+}
+
+var SEL='[data-act],[data-hand],[data-pk],[data-zone],[data-prize],[data-m]';
+function run(fn){
+  var before=state?JSON.stringify(state):null;
+  ui.notice='';ui.noHist=false;
+  fn();
+  checkReady();
+  if(before!==null&&state&&!ui.noHist){
+    var after=JSON.stringify(state);
+    if(after!==before){hist.push(before);if(hist.length>HIST_MAX)hist.shift();}
+  }
+  render();
+}
+function selKey(){return [ui.hand,ui.pk,ui.zone,ui.mode].join('|');}
+function revealMenu(){
+  var m=$('menu');
+  if(!m||m.style.display==='none'||!window.matchMedia||!window.matchMedia('(max-width:700px)').matches)return;
+  var r=m.getBoundingClientRect();
+  if(r.top<0||r.bottom>window.innerHeight)m.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+document.addEventListener('click',function(e){
+  if(e.target.id==='modal'){ui.modal=null;ui.msel=null;render();return;}
+  var t=e.target.closest(SEL);
+  if(!t||t.disabled)return;
+  var d=t.dataset;
+  if(!state&&d.act!=='coin')return;
+  var k0=selKey();
+  run(function(){
+    if(d.prize!==undefined)takePrizeAt(Number(d.prize));
+    else if(d.pk!==undefined)pickPk(d.pk);
+    else if(d.hand!==undefined){ui.mode=null;ui.zone=null;ui.hand=(ui.hand===d.hand)?null:d.hand;}
+    else if(d.zone!==undefined){ui.mode=null;zonePick(d.zone);}
+    else if(d.m!==undefined)ui.msel=(ui.msel===d.m)?null:d.m;
+    else if(acts[d.act])acts[d.act](t);
+  });
+  if(selKey()!==k0)revealMenu();
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&ui.modal){ui.modal=null;ui.msel=null;render();return;}
+  if((e.key==='Enter'||e.key===' ')&&e.target.getAttribute&&e.target.getAttribute('role')==='button'){e.preventDefault();e.target.click();}
+});
+
+var drag=null,hl=null;
+function dropFn(dr,el){
+  var s=state;
+  if(!s||!dr||!el||!el.closest)return null;
+  var pk=el.closest('[data-pk]'),dz=el.closest('[data-drop]'),pid=pk?pk.dataset.pk:'',zone=dz?dz.dataset.drop:'',c;
+  if(dr.kind==='hand'){
+    c=cards[dr.id];
+    if(!c||s.hand.indexOf(dr.id)<0)return null;
+    if(pid&&s.pokemons[pid]){
+      if(c.category==='ポケモン'&&c.isBasic!==true)return function(){ui.pk=pid;ui.hand=dr.id;acts.evolve();};
+      if(c.category==='エネルギー'||c.category==='ポケモンのどうぐ')return function(){ui.pk=pid;ui.hand=dr.id;acts.attach();};
+    }
+    var basic=c.category==='ポケモン'&&c.isBasic===true;
+    if(basic&&zone==='active'&&!s.active)return function(){ui.hand=dr.id;acts.toActive();};
+    if(basic&&zone==='bench'&&s.bench.length<5)return function(){ui.hand=dr.id;acts.toBench();};
+    if(c.category==='スタジアム'&&zone==='stadium')return function(){ui.hand=dr.id;acts.asStadium();};
+    if(zone==='trash')return function(){ui.hand=dr.id;acts.trashHand();};
+    if(zone==='deck')return function(){ui.hand=dr.id;acts.handTop();};
+    return null;
+  }
+  if(dr.kind==='pk'&&s.pokemons[dr.id]){
+    var inBench=s.bench.indexOf(dr.id)>=0;
+    if(inBench){
+      if(s.active&&(pid===s.active||(!pid&&zone==='active')))return function(){ui.pk=dr.id;acts.swapBench();};
+      if(!s.active&&zone==='active')return function(){ui.pk=dr.id;acts.promote();};
+    }else if(s.active===dr.id&&pid&&pid!==dr.id&&s.bench.indexOf(pid)>=0){
+      return function(){ui.pk=pid;acts.swapBench();};
+    }
+  }
+  return null;
+}
+function clearHl(){if(hl){hl.classList.remove('dragover');hl=null;}}
+document.addEventListener('dragstart',function(e){
+  var t=e.target.closest?e.target.closest('[draggable="true"]'):null;
+  drag=null;
+  if(!t||!state)return;
+  var d=t.dataset;
+  if(d.hand!==undefined)drag={kind:'hand',id:d.hand};
+  else if(d.pk!==undefined)drag={kind:'pk',id:d.pk};
+  if(!drag||!e.dataTransfer)return;
+  e.dataTransfer.effectAllowed='move';
+  try{e.dataTransfer.setData('text/plain',drag.id);}catch(x){}
+});
+document.addEventListener('dragover',function(e){
+  if(!drag)return;
+  var tg=e.target.closest?e.target.closest('[data-pk],[data-drop]'):null;
+  if(tg&&dropFn(drag,e.target)){
+    e.preventDefault();
+    if(hl!==tg){clearHl();hl=tg;hl.classList.add('dragover');}
+  }else clearHl();
+});
+document.addEventListener('drop',function(e){
+  var f=drag?dropFn(drag,e.target):null;
+  clearHl();
+  if(!f)return;
+  e.preventDefault();
+  run(function(){f();ui.hand=ui.pk=ui.zone=ui.mode=null;});
+});
+document.addEventListener('dragend',function(){drag=null;clearHl();});
+$('loadBtn').addEventListener('click',loadDeck);
+$('code').addEventListener('keydown',function(e){if(e.key==='Enter'&&!ui.loading)loadDeck();});
+
+window.pokecaDebug=function(){
+  var s=state,z=null;
+  if(s){
+    z={deck:s.deck.length,hand:s.hand.length,prizes:prizeCount(),discard:s.discard.length,stadium:s.stadium?1:0};
+    z.field=totalCards()-z.deck-z.hand-z.prizes-z.discard-z.stadium;
+  }
+  return {individuals:Object.keys(cards).length,total:totalCards(),zones:z,history:hist.length,state:state};
+};
+restore();
+render();
+})();
+</script>
+</body>
+</html>
