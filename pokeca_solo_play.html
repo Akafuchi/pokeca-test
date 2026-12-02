@@ -52,6 +52,7 @@ button.slot{cursor:pointer}
 .benchrow .slot{height:96px}
 .tile{position:relative;display:flex;flex-direction:column;gap:2px;justify-content:center;align-items:center;text-align:center;width:100%;height:100%;background:#fff;color:var(--navy);border:1px solid var(--line);border-radius:8px;padding:4px 5px;font-size:12px;line-height:1.3;font-family:inherit;overflow:hidden;word-break:break-all}
 .tile b{font-size:12px}
+.offlink{text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
 .tag{font-size:10px;color:var(--muted);background:#eef2f7;border-radius:6px;padding:0 5px}
 .tile.back{background:var(--navy);color:#fff;border-color:var(--navy);font-size:10px}
 .tile.sel{border:2px solid var(--red);box-shadow:0 0 0 2px rgba(217,75,75,.2)}
@@ -107,7 +108,7 @@ main{padding:8px}
 <header><div class="wrap">
 <p class="sub">ポケカの教室</p>
 <h1>一人回しツール</h1>
-<p class="desc">デッキコードを読み込んで、初手と序盤の回りを一人で練習できます。カード効果は自動処理せず、盤面の管理だけを行います。</p>
+<p class="desc">デッキコードを読み込んで、初手と序盤の回りを一人で練習できます。カード効果は自動処理せず、盤面の管理だけを行います。カード名をタップすると、公式サイトのカード検索を新しいタブで開きます。</p>
 </div></header>
 <main>
 <section class="panel">
@@ -412,6 +413,23 @@ var acts={
     removePokemon(pid);ui.pk=null;
     ui.notice=name+'がきぜつしました（付属カードを含む'+list.length+'枚をトラッシュへ送りました）。'+(wasActive?'バトル場が空です。ベンチから繰り上げてください。':'');
   },
+  pkTrashEnergy:function(){
+    var s=state,p=s.pokemons[ui.pk];if(!p)return;
+    for(var i=p.attached.length-1;i>=0;i--){
+      if(cards[p.attached[i]].category==='エネルギー'){
+        var id=p.attached.splice(i,1)[0];s.discard.push(id);
+        ui.notice=cards[id].name+'をトラッシュへ送りました。';return;
+      }
+    }
+  },
+  pkToDeck:function(){
+    var s=state,pid=ui.pk,p=pid?s.pokemons[pid]:null;if(!p)return;
+    var ids=pcards(p),nm=cards[p.cardId].name;
+    ids.forEach(function(id){s.deck.push(id);});
+    s.deck=shuffle(s.deck);
+    removePokemon(pid);ui.pk=null;
+    ui.notice=nm+'と進化元・付属カード（計'+ids.length+'枚）を山札に戻してシャッフルしました。';
+  },
   viewStack:function(){if(state.pokemons[ui.pk]){ui.modal={kind:'stack',pid:ui.pk};ui.msel=null;}},
   takePrize:function(){if(prizeCount()>0){ui.mode='prize';ui.hand=ui.pk=ui.zone=null;}},
   cancel:function(){ui.mode=null;},
@@ -427,6 +445,22 @@ var acts={
   shuffleDeck:function(){shuffle(state.deck);ui.notice='山札をシャッフルしました。';},
   stadiumTrash:function(){var s=state;if(!s.stadium)return;s.discard.push(s.stadium);s.stadium=null;ui.zone=null;ui.notice='スタジアムをトラッシュへ送りました。';},
   mTake:function(){var id=deckPull();if(!id)return;state.hand.push(id);dropIds(id);ui.notice=cards[id].name+'を手札に加えました。';},
+  mField:function(){
+    var s=state,id0=ui.msel,c=id0?cards[id0]:null;if(!c)return;
+    var zone=null;
+    if(c.isBasic===true){if(!s.active)zone='active';else if(s.bench.length<5)zone='bench';else{ui.notice='バトル場とベンチがいっぱいです。';return;}}
+    else if(c.category==='スタジアム')zone='stadium';
+    else if(c.category==='ポケモン'||c.category==='エネルギー'||c.category==='ポケモンのどうぐ')zone='viaHand';
+    else{ui.notice='このカードは場に出せません。';return;}
+    var id=deckPull();if(!id)return;
+    dropIds(id);s.hand.push(id);ui.hand=id;
+    if(zone==='active'||zone==='bench')place(zone);
+    else if(zone==='stadium')acts.asStadium();
+    else{
+      ui.modal=null;ui.msel=null;
+      ui.notice=c.name+'を手札に加えました。対象の場のポケモンをタップして選ぶと、そのまま'+(c.category==='ポケモン'?'進化':'つける')+'操作ができます。';
+    }
+  },
   mTop:function(){var id=deckPull();if(!id)return;state.deck.unshift(id);ui.notice=cards[id].name+'を山札の上に置きました。';},
   mBottom:function(){var id=deckPull();if(!id)return;state.deck.push(id);dropIds(id);ui.notice=cards[id].name+'を山札の下に戻しました。';},
   mTrash:function(){var id=deckPull();if(!id)return;state.discard.push(id);dropIds(id);ui.notice=cards[id].name+'をトラッシュへ送りました。';},
@@ -491,8 +525,14 @@ function takePrizeAt(i){
   ui.notice='サイドを1枚取って手札に加えました（サイド残り'+prizeCount()+'枚）。';
 }
 
+function offURL(name){
+  return 'https://www.pokemon-card.com/card-search/index.php?keyword='+encodeURIComponent(name)+'&se_ta=&regulation_sidebar_form=XY&pg=&illust=&sm_and_keyword=true';
+}
+function offName(c){
+  return '<span class="offlink" data-official="'+esc(c.name)+'" title="公式カード検索を新しいタブで開く">'+esc(c.name)+'</span>';
+}
 function face(c){
-  return '<b>'+esc(c.name)+'</b><span class="tag">'+esc(c.category)+'</span>'+
+  return '<b>'+offName(c)+'</b><span class="tag">'+esc(c.category)+'</span>'+
     (c.category==='ポケモン'&&c.stage?'<span class="tag">'+esc(c.stage)+'</span>':'');
 }
 function mark(b){return '<span class="mk">'+(b?'✔':'・')+'</span>';}
@@ -570,7 +610,7 @@ function pkHTML(pid,tgt){
     var o=2+Math.min(i,5)*4;
     att+='<span class="att" style="right:'+o+'px;bottom:'+o+'px">'+esc(cards[id].name)+'</span>';
   });
-  return '<div role="button" tabindex="0" draggable="true" class="tile pk'+(ui.pk===pid?' sel':'')+(tgt?' target':'')+'" data-pk="'+pid+'"><b>'+esc(c.name)+'</b>'+
+  return '<div role="button" tabindex="0" draggable="true" class="tile pk'+(ui.pk===pid?' sel':'')+(tgt?' target':'')+'" data-pk="'+pid+'"><b>'+offName(c)+'</b>'+
     (c.stage?'<span class="tag">'+esc(c.stage)+'</span>':'')+'<span class="bds">'+bd+'</span>'+att+'</div>';
 }
 
@@ -633,7 +673,9 @@ function renderMenu(){
     h+='</div><div class="row" style="margin-top:6px">';
     if(isAct)h+=btn('startSwap','ベンチと入れ替える',!s.bench.length)+btn('startRetreat','にげる',!s.bench.length);
     else h+=s.active?btn('swapBench','バトル場と入れ替える'):btn('promote','バトル場に出す（繰り上げ）');
-    h+=btn('viewStack','進化元・付属カードを見る')+btn('faint','きぜつ',false,'red')+'</div></div>';
+    h+=btn('viewStack','進化元・付属カードを見る')+btn('faint','きぜつ',false,'red')+'</div>';
+    var hasEn=p.attached.some(function(id){return cards[id].category==='エネルギー';});
+    h+='<div class="row" style="margin-top:6px">'+btn('pkTrashEnergy','エネルギーを1枚トラッシュ',!hasEn)+btn('pkToDeck','山札に戻す')+'</div></div>';
   }
   if(ui.zone==='deck')h+='<div class="msec"><p><b>山札（'+s.deck.length+'枚）</b></p><div class="row">'+btn('draw1','1枚引く',!s.deck.length)+
     btn('look3','上から3枚を見る',!s.deck.length)+btn('look5','上から5枚を見る',!s.deck.length)+
@@ -694,8 +736,15 @@ function renderModal(){
     h+='</div>';
   }
   if(m.kind==='deck'){
-    h+='<div class="row" style="margin-top:10px">'+btn('mTake','手札に加える',!ui.msel)+btn('mTop','山札の上に置く',!ui.msel)+
+    var mc=ui.msel?cards[ui.msel]:null,canField=false;
+    if(mc){
+      if(mc.isBasic===true)canField=!s.active||s.bench.length<5;
+      else if(mc.category==='スタジアム'||mc.category==='エネルギー'||mc.category==='ポケモンのどうぐ'||mc.category==='ポケモン')canField=true;
+    }
+    h+='<div class="row" style="margin-top:10px">'+btn('mTake','手札に加える',!ui.msel)+btn('mField','場に出す',!ui.msel||!canField)+btn('mTop','山札の上に置く',!ui.msel)+
       btn('mBottom','山札の下に戻す',!ui.msel)+btn('mTrash','トラッシュへ',!ui.msel)+'</div>';
+    if(mc&&(mc.category==='エネルギー'||mc.category==='ポケモンのどうぐ'||(mc.category==='ポケモン'&&mc.isBasic!==true)))
+      h+='<p class="note" style="margin:6px 0 0">エネルギー・ポケモンのどうぐ・進化ポケモンの「場に出す」は、いったん手札に加えてから、対象の場のポケモンを選んで使います。</p>';
     h+='<div class="row" style="margin-top:8px">'+btn('mShuffleClose','シャッフルして閉じる',false,'primary')+btn('closeModal','閉じる')+'</div>';
   }else if(m.kind==='stack'){
     h+='<div class="row" style="margin-top:10px">'+btn('mAttHand','手札に戻す',!ui.msel)+btn('mAttTrash','トラッシュへ',!ui.msel)+btn('closeModal','閉じる')+'</div>';
@@ -742,6 +791,8 @@ function revealMenu(){
   if(r.top<0||r.bottom>window.innerHeight)m.scrollIntoView({block:'nearest',behavior:'smooth'});
 }
 document.addEventListener('click',function(e){
+  var off=e.target.closest?e.target.closest('[data-official]'):null;
+  if(off){window.open(offURL(off.getAttribute('data-official')),'_blank','noopener');return;}
   if(e.target.id==='modal'){ui.modal=null;ui.msel=null;render();return;}
   var t=e.target.closest(SEL);
   if(!t||t.disabled)return;
